@@ -1,0 +1,44 @@
+---
+name: Test
+
+on:
+  pull_request: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Build image
+        run: docker build -t yealink-provisioning:test ./image
+
+      - name: Smoke test
+        run: |
+          docker volume create data
+          docker run -d --name sync -v data:/data \
+            -v "$PWD/examples/config.example.json:/config/config.json:ro" \
+            yealink-provisioning:test sync
+          docker run -d --name web -v data:/data:ro -p 8080:80 yealink-provisioning:test web
+          sleep 5
+          curl -fsS http://127.0.0.1:8080/health
+          curl -fsS http://127.0.0.1:8080/status.json | grep -q '"ok": true'
+          curl -fsS http://127.0.0.1:8080/y000000000146.cfg | head -n 1
+          curl -fsS http://127.0.0.1:8080/001565aabbcc.cfg > /dev/null
+          curl -fsS http://127.0.0.1:8080/phonebook/family.xml
+          docker exec web python3 /app/healthcheck.py
+          docker exec sync python3 /app/healthcheck.py
+
+      - name: Container logs
+        if: failure()
+        run: |
+          docker logs sync || true
+          docker logs web || true
