@@ -8,47 +8,37 @@ Supported models: **W70B** (DECT base with W73H handsets).
 
 ## Services
 
-One image, two roles:
+| Service | Image | Task |
+|---|---|---|
+| `web` | official `nginx:trixie` | serves cfg files, phonebooks, `/status.json`, `/health` |
+| `sync` | `ghcr.io/clbsoldev/yealink-provisioning` | generates the files from `config.json` into the shared volume |
 
-| Command | Task |
-|---|---|
-| `web` (default) | nginx, serves cfg files, phonebooks, `/status.json`, `/health` |
-| `sync` | generates the files from `config.json` into the shared volume |
+A complete stack is in [`examples/compose.yml`](examples/compose.yml), the matching
+server block in [`examples/nginx.conf`](examples/nginx.conf):
 
-```yaml
-services:
-  web:
-    image: ghcr.io/clbsoldev/yealink-provisioning:latest
-    command: web
-    restart: unless-stopped
-    ports: ["80:80"]
-    environment:
-      ALLOW_VOIP: "192.0.2.0/24"
-      ALLOW_MONITORING: "198.51.100.10"
-    volumes: ["data:/data:ro"]
-  sync:
-    image: ghcr.io/clbsoldev/yealink-provisioning:latest
-    command: sync
-    restart: unless-stopped
-    volumes:
-      - "data:/data"
-      - "./config/config.json:/config/config.json:ro"
-volumes:
-  data: {}
+```bash
+cd examples
+docker compose up -d
 ```
 
-## Environment
+## Access protection
 
-| Variable | Role | Default | Description |
-|---|---|---|---|
-| `ALLOW_VOIP` | web | empty | IPs/CIDRs allowed to fetch cfg and phonebooks (comma separated) |
-| `ALLOW_MONITORING` | web | empty | IPs/CIDRs allowed to fetch `/status.json` and `/health` |
-| `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD` | both | empty | optional basic auth, also written into the cfg files |
-| `SYNC_INTERVAL` | sync | `3600` | seconds between runs (minimum 60) |
-| `CONFIG_FILE` | sync | `/config/config.json` | configuration file |
+Allow lists and basic auth are plain nginx configuration, see the commented lines in
+`examples/nginx.conf`. Without them, the SIP passwords are readable by everyone who
+can reach the server. There is no TLS, run it in a trusted network only.
 
-Without `ALLOW_VOIP` and without basic auth, the SIP passwords are readable by
-everyone who can reach the server. There is no TLS, run it in a trusted network only.
+With basic auth, set `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD` on `sync` as well, so
+the credentials are written into the cfg files, and mount a matching `htpasswd` file
+into `web`.
+
+## Environment (`sync`)
+
+| Variable | Default | Description |
+|---|---|---|
+| `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD` | empty | credentials written into the cfg files |
+| `SYNC_INTERVAL` | `3600` | seconds between runs (minimum 60) |
+| `CONFIG_FILE` | `/config/config.json` | configuration file |
+| `WEB_GID` | `101` | group allowed to read the generated files (nginx in the official image) |
 
 ## Configuration
 

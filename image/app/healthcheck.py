@@ -1,16 +1,10 @@
-"""Container healthcheck, depending on the role of the container."""
+"""Container healthcheck: the last successful run must be recent enough."""
 
 import json
 import os
 import sys
 import time
-import urllib.request
 from pathlib import Path
-
-
-def check_web():
-    with urllib.request.urlopen("http://127.0.0.1/health", timeout=3) as response:
-        return response.status == 200
 
 
 def check_sync():
@@ -21,9 +15,8 @@ def check_sync():
 
 
 if __name__ == "__main__":
-    role = Path("/tmp/role").read_text("utf-8").strip()
     try:
-        healthy = check_web() if role == "web" else check_sync()
+        healthy = check_sync()
     except (OSError, ValueError, KeyError):
         healthy = False
     sys.exit(0 if healthy else 1)

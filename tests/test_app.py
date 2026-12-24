@@ -8,7 +8,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "image" / "app"))
 
 import sync  # noqa: E402
-import web  # noqa: E402
 import yealink  # noqa: E402
 
 
@@ -78,14 +77,6 @@ class SyncTest(unittest.TestCase):
             config_file.write_text(json.dumps(config), "utf-8")
             self.assertTrue(sync.run_once(config_file, data))
             self.assertFalse((data / "provision" / "001565aabbcc.cfg").exists())
-
-
-class WebTest(unittest.TestCase):
-    def test_allow_lists_are_optional(self):
-        conf = web.render_config("/data", "/tmp/web", [], [])
-        self.assertNotIn("deny all", conf)
-        conf = web.render_config("/data", "/tmp/web", ["10.0.0.0/24"], [])
-        self.assertIn("allow 10.0.0.0/24;", conf)
 
 
 if __name__ == "__main__":

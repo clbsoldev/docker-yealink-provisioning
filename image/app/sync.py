@@ -6,7 +6,6 @@ Phase 1: cfg files and empty phonebooks. The Google Contacts sync is added later
 import json
 import logging
 import os
-import shutil
 import signal
 import tempfile
 import threading
@@ -16,17 +15,18 @@ from pathlib import Path
 import yealink
 
 LOG = logging.getLogger("sync")
-WEB_GROUP = "www-data"
+# GID of the "nginx" group in the official nginx image.
+WEB_GID = int(os.environ.get("WEB_GID", "101"))
 
 
-def write_atomic(path, content, mode, group=None):
+def write_atomic(path, content, mode, gid=None):
     """Write via temp file and rename, so nginx never serves a partial file."""
     handle, temp_name = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
     with os.fdopen(handle, "w", encoding="utf-8") as stream:
         stream.write(content)
     os.chmod(temp_name, mode)
-    if group and os.geteuid() == 0:
-        shutil.chown(temp_name, group=group)
+    if gid is not None and os.geteuid() == 0:
+        os.chown(temp_name, -1, gid)
     os.replace(temp_name, path)
 
 
@@ -63,7 +63,7 @@ def run_once(config_file, data_dir, auth=None):
 
         provision = data_dir / "provision"
         for name, content in files.items():
-            write_atomic(provision / name, content, 0o640, WEB_GROUP)
+            write_atomic(provision / name, content, 0o640, WEB_GID)
         # Remove files of deleted devices, they contain credentials.
         for stale in provision.glob("*.cfg"):
             if stale.name not in files:
@@ -74,7 +74,7 @@ def run_once(config_file, data_dir, auth=None):
         for book_id in books:
             target = phonebook_dir / f"{book_id}.xml"
             if not target.exists():
-                write_atomic(target, yealink.empty_phonebook(titles[book_id]), 0o640, WEB_GROUP)
+                write_atomic(target, yealink.empty_phonebook(titles[book_id]), 0o640, WEB_GID)
         for stale in phonebook_dir.glob("*.xml"):
             if stale.stem not in books:
                 stale.unlink()
