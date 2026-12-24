@@ -21,6 +21,7 @@ class BuildFilesTest(unittest.TestCase):
         self.assertEqual(books, ["family", "lab"])
         self.assertEqual(set(files), {"y000000000146.cfg", "001565aabbcc.cfg"})
         common = yealink.parse_cfg(files["y000000000146.cfg"])
+        self.assertEqual(common["static.auto_provision.repeat.enable"], "1")
         self.assertEqual(common["local_time.time_zone"], "+1")
         self.assertEqual(common["local_time.time_zone_name"], "Germany(Berlin)")
         device = yealink.parse_cfg(files["001565aabbcc.cfg"])
@@ -41,6 +42,15 @@ class BuildFilesTest(unittest.TestCase):
         config["devices"][0]["extra"] = {"account.1.label": "Override"}
         files, _ = yealink.build_files(config)
         self.assertEqual(yealink.parse_cfg(files["001565aabbcc.cfg"])["account.1.label"], "Override")
+
+    def test_outbound_proxy(self):
+        config = example()
+        config["sip_accounts"][0].update(outbound_proxy="proxy.example.net", outbound_port=5060)
+        files, _ = yealink.build_files(config)
+        device = yealink.parse_cfg(files["001565aabbcc.cfg"])
+        self.assertEqual(device["account.1.outbound_proxy_enable"], "1")
+        self.assertEqual(device["account.1.outbound_proxy.1.address"], "proxy.example.net")
+        self.assertEqual(device["account.1.outbound_proxy.1.port"], "5060")
 
     def test_invalid_references_and_injection(self):
         broken = [
