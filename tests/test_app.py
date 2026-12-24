@@ -21,6 +21,7 @@ class BuildFilesTest(unittest.TestCase):
         self.assertEqual(books, ["family", "lab"])
         self.assertEqual(set(files), {"y000000000146.cfg", "001565aabbcc.cfg"})
         common = yealink.parse_cfg(files["y000000000146.cfg"])
+        self.assertEqual(common["static.auto_provision.repeat.enable"], "1")
         self.assertEqual(common["local_time.time_zone"], "+1")
         self.assertEqual(common["local_time.time_zone_name"], "Germany(Berlin)")
         device = yealink.parse_cfg(files["001565aabbcc.cfg"])
