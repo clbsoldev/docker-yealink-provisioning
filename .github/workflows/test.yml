@@ -1,0 +1,42 @@
+---
+name: Test
+
+on:
+  pull_request: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Build image
+        run: docker build -t yealink-provisioning:test ./image
+
+      - name: Smoke test
+        working-directory: examples
+        env:
+          SYNC_IMAGE: yealink-provisioning:test
+          HTTP_PORT: "8080"
+        run: |
+          docker compose up -d --wait --wait-timeout 120
+          curl -fsS http://127.0.0.1:8080/health
+          curl -fsS http://127.0.0.1:8080/status.json | grep -q '"ok": true'
+          curl -fsS http://127.0.0.1:8080/y000000000146.cfg | head -n 1
+          curl -fsS http://127.0.0.1:8080/001565aabbcc.cfg > /dev/null
+          curl -fsS http://127.0.0.1:8080/phonebook/family.xml
+
+      - name: Container logs
+        if: failure()
+        working-directory: examples
+        env:
+          SYNC_IMAGE: yealink-provisioning:test
+        run: docker compose logs

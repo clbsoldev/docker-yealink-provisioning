@@ -1,0 +1,44 @@
+{
+  "server": { "base_url": "http://phone-prov.example.net" },
+  "settings": {
+    "language": "de",
+    "timezone": "Europe/Berlin",
+    "ntp_servers": ["ntp.example.net", "de.pool.ntp.org"]
+  },
+  "handset_settings": {
+    "time_format": "24h",
+    "date_format": "DD/MM/YYYY",
+    "auto_answer_on_pickup": true,
+    "keypad_tone": false,
+    "low_battery_tone": true
+  },
+  "phonebooks": [
+    { "id": "family", "name": "Family", "accounts": ["alice", "bob"], "primary": "alice" },
+    { "id": "lab", "name": "Lab", "accounts": ["alice"], "primary": "alice" }
+  ],
+  "sip_accounts": [
+    {
+      "id": "home",
+      "label": "Home",
+      "server": "sip.example.net",
+      "port": 5060,
+      "transport": "udp",
+      "user": "+49000000000",
+      "auth_user": "auth-user",
+      "password": "change-me"
+    }
+  ],
+  "devices": [
+    {
+      "mac": "001565aabbcc",
+      "model": "W70B",
+      "admin_password": "change-me",
+      "accounts": ["home"],
+      "extra": {},
+      "handsets": [
+        { "id": 1, "name": "Living Room", "lines": ["home"], "default_line": "home", "phonebooks": ["family"] },
+        { "id": 2, "name": "Home Office", "lines": ["home"], "default_line": "home", "phonebooks": ["family", "lab"] }
+      ]
+    }
+  ]
+}

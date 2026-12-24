@@ -1,0 +1,83 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "image" / "app"))
+
+import sync  # noqa: E402
+import yealink  # noqa: E402
+
+
+def example():
+    return json.loads((ROOT / "examples" / "config.example.json").read_text("utf-8"))
+
+
+class BuildFilesTest(unittest.TestCase):
+    def test_example_config(self):
+        files, books = yealink.build_files(example())
+        self.assertEqual(books, ["family", "lab"])
+        self.assertEqual(set(files), {"y000000000146.cfg", "001565aabbcc.cfg"})
+        common = yealink.parse_cfg(files["y000000000146.cfg"])
+        self.assertEqual(common["local_time.time_zone"], "+1")
+        self.assertEqual(common["local_time.time_zone_name"], "Germany(Berlin)")
+        device = yealink.parse_cfg(files["001565aabbcc.cfg"])
+        self.assertEqual(device["handset.2.remote_phonebook_access"], "1,2")
+        self.assertEqual(device["handset.1.dial_out_default_line"], "1")
+        self.assertEqual(device["custom.handset.date_format"], "3")
+        self.assertTrue(files["001565aabbcc.cfg"].startswith("#!version:1.0.0.1\n"))
+
+    def test_basic_auth_is_added(self):
+        files, _ = yealink.build_files(example(), ("phone", "secret"))
+        common = yealink.parse_cfg(files["y000000000146.cfg"])
+        device = yealink.parse_cfg(files["001565aabbcc.cfg"])
+        self.assertEqual(common["static.auto_provision.server.password"], "secret")
+        self.assertEqual(device["remote_phonebook.data.1.username"], "phone")
+
+    def test_extra_overrides(self):
+        config = example()
+        config["devices"][0]["extra"] = {"account.1.label": "Override"}
+        files, _ = yealink.build_files(config)
+        self.assertEqual(yealink.parse_cfg(files["001565aabbcc.cfg"])["account.1.label"], "Override")
+
+    def test_invalid_references_and_injection(self):
+        broken = [
+            lambda c: c["devices"][0].update(accounts=["nope"]),
+            lambda c: c["devices"][0].update(mac="xyz"),
+            lambda c: c["devices"][0]["handsets"][0].update(phonebooks=["nope"]),
+            lambda c: c["sip_accounts"][0].update(password="a\nb = 1"),
+            lambda c: c["phonebooks"][0].update(id="../etc"),
+        ]
+        for mutate in broken:
+            config = example()
+            mutate(config)
+            with self.assertRaises(yealink.ConfigError):
+                yealink.build_files(config)
+
+
+class SyncTest(unittest.TestCase):
+    def test_keeps_last_good_files_and_removes_stale_ones(self):
+        with tempfile.TemporaryDirectory() as temp:
+            data = Path(temp) / "data"
+            config_file = Path(temp) / "config.json"
+            config_file.write_text(json.dumps(example()), "utf-8")
+            self.assertTrue(sync.run_once(config_file, data))
+
+            config_file.write_text("{ broken", "utf-8")
+            self.assertFalse(sync.run_once(config_file, data))
+            self.assertTrue((data / "provision" / "001565aabbcc.cfg").exists())
+            status = json.loads((data / "status" / "status.json").read_text("utf-8"))
+            self.assertFalse(status["ok"])
+            self.assertGreater(status["last_success"], 0)
+
+            config = example()
+            config["devices"][0]["mac"] = "001565000001"
+            config_file.write_text(json.dumps(config), "utf-8")
+            self.assertTrue(sync.run_once(config_file, data))
+            self.assertFalse((data / "provision" / "001565aabbcc.cfg").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

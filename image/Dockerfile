@@ -1,23 +1,19 @@
-# TODO: Replace this entire image/ directory with your actual image.
-#
-# FROM debian:trixie-slim
-#
-# RUN apt-get update \
-#     && apt-get install -y --no-install-recommends <packages> \
-#     && rm -rf /var/lib/apt/lists/*
-#
-# COPY entrypoint.sh /entrypoint.sh
-# RUN chmod +x /entrypoint.sh
-#
-# ENTRYPOINT ["/entrypoint.sh"]
-
-FROM debian:trixie-slim
+# Floating tag on purpose: the weekly rebuild picks up base image security fixes.
+FROM python:3.14-slim
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
+    && apt-get install -y --no-install-recommends tzdata \
     && rm -rf /var/lib/apt/lists/*
 
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+COPY app/ /app/
 
-ENTRYPOINT ["/entrypoint.sh"]
+ENV PYTHONUNBUFFERED=1 \
+    CONFIG_FILE=/config/config.json \
+    DATA_DIR=/data \
+    SYNC_INTERVAL=3600 \
+    WEB_GID=101
+
+HEALTHCHECK --interval=60s --timeout=5s --start-period=20s --retries=3 \
+    CMD ["python3", "/app/healthcheck.py"]
+
+CMD ["python3", "/app/sync.py"]

@@ -1,53 +1,73 @@
-# docker-image-template
+# docker-yealink-provisioning
 
-Template repo for `clbsoldev` Docker images: build → content digest comparison
-→ publish to GHCR (optionally Docker Hub), multi-arch (`linux/amd64,linux/arm64`).
+Provisioning server for Yealink devices: generates cfg files from one
+`config.json` and serves them via nginx. Phonebooks from Google Contacts follow
+in a later release (currently the phonebooks are served empty).
 
-## Creating a new image from this template
+Supported models: **W70B** (DECT base with W73H handsets).
 
-1. "Use this template" → create a new repo. Repo name = resulting image name
-   (e.g. repo `syslog-logdy-server` → `ghcr.io/clbsoldev/syslog-logdy-server`).
-   The workflow derives the image name from the repo name automatically —
-   **`.github/workflows/build.yml` does not need to be changed for this.**
-2. Replace the entire `image/` directory with your actual image.
-3. Pin the base image by digest:
-   ```bash
-   docker buildx imagetools inspect <image>:<tag>
-   ```
-   Enter the *top-level* digest (manifest list, not `docker inspect` — that
-   one only reflects the local host's architecture and would break arm64
-   builds) into the Dockerfile.
-4. Replace `Readme.md` and `Changelog.md` with project-specific content.
-5. If Docker Hub should be used: set the repo variable `ENABLE_DOCKERHUB=true`,
-   add `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` as secrets, and add a
-   `short-description` to the `dockerhub-description` step in `build.yml`
-   (that's project-specific text and can't be derived generically).
+## Services
 
-## How `build.yml` behaves
+| Service | Image | Task |
+|---|---|---|
+| `web` | official `nginx:trixie` | serves cfg files, phonebooks, `/status.json`, `/health` |
+| `sync` | `ghcr.io/clbsoldev/yealink-provisioning` | generates the files from `config.json` into the shared volume |
 
-- **Image name**: derived automatically from the repo name, with a leading
-  `docker-` prefix stripped if present (matches the `docker-<name>` repo
-  naming convention, e.g. repo `docker-syslog-logdy-server` → image
-  `ghcr.io/clbsoldev/syslog-logdy-server`). No workflow edit needed per repo.
-- **Publish gate**: the `check` job hashes the built OCI tarball and compares
-  it against `digest.txt` from the last run. Only if the content actually
-  changed does `publish` run — so a weekly cron rebuild with no real change
-  (e.g. base image unchanged) doesn't spam a new `:latest` push.
-- **Docker Hub is off by default.** To enable it on a given repo: set the
-  repo variable `ENABLE_DOCKERHUB=true` (Settings → Secrets and variables →
-  Actions → Variables), and add `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` as
-  secrets. Without the variable, both Docker Hub steps are skipped entirely
-  — GHCR publishing always happens regardless of this toggle.
+A complete stack is in [`examples/compose.yml`](examples/compose.yml), the matching
+server block in [`examples/nginx.conf`](examples/nginx.conf):
 
-## Labels
+```bash
+cd examples
+docker compose up -d
+```
 
-`.github/labels.yml` is automatically synced to the repo on every push that
-changes this file (`label-sync.yml`, via `micnncim/action-label-syncer`). Just
-add/change labels there and push.
+## Access protection
 
-## Known limitation of "Use this template"
+Allow lists and basic auth are plain nginx configuration, see the commented lines in
+`examples/nginx.conf`. Without them, the SIP passwords are readable by everyone who
+can reach the server. There is no TLS, run it in a trusted network only.
 
-GitHub does **not** copy repository labels when using "Use this template" —
-only files. That's what the separate `label-sync.yml` workflow is for: it
-runs automatically on the first push to `main` in the new repo and creates
-the labels from `labels.yml`, with no manual step required.
+With basic auth, set `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD` on `sync` as well, so
+the credentials are written into the cfg files, and mount a matching `htpasswd` file
+into `web`.
+
+## Environment (`sync`)
+
+| Variable | Default | Description |
+|---|---|---|
+| `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD` | empty | credentials written into the cfg files |
+| `SYNC_INTERVAL` | `3600` | seconds between runs (minimum 60) |
+| `CONFIG_FILE` | `/config/config.json` | configuration file |
+| `WEB_GID` | `101` | group allowed to read the generated files (nginx in the official image) |
+
+## Configuration
+
+See [`examples/config.example.json`](examples/config.example.json).
+
+- `settings`: `language` (`en`, `fr`, `de`, `it`), `timezone` (IANA), `ntp_servers`,
+  `extra` (raw Yealink parameters for the common file). Devices can override
+  `language`, `timezone` and `ntp_servers` in their own `settings`.
+- `handset_settings`: applies to all handsets. `time_format` (`12h`, `24h`),
+  `date_format` (e.g. `DD/MM/YYYY`; dotted formats do not exist on Yealink),
+  `auto_answer_on_pickup`, `keypad_tone`, `low_battery_tone`, `eco_mode`,
+  `protect_user_changes`.
+- `sip_accounts`: `server`, `port`, `transport` (`udp`, `tcp`, `tls`, `dns-naptr`),
+  `user`, `auth_user`, `password`, `outbound_proxy`, `outbound_port`.
+- `devices`: `mac`, `model`, `admin_password`, `accounts`, `handsets`, `extra`.
+  The `extra` keys override generated parameters.
+
+The configuration is read again on every run. Restart the `sync` service to apply
+changes immediately. If it is invalid, the last good files stay in place and
+`status.json` reports `"ok": false` with the reason.
+
+## Provisioning the base
+
+Point DHCP option 66 to `http://<server>/`, or enter that URL in the web UI of the
+base under *Settings > Auto Provision*. With basic auth enabled, a factory new base
+needs `http://user:password@<server>/`.
+
+## Development
+
+```bash
+python3 -m unittest discover -s tests -v
+```
