@@ -42,6 +42,15 @@ class BuildFilesTest(unittest.TestCase):
         files, _ = yealink.build_files(config)
         self.assertEqual(yealink.parse_cfg(files["001565aabbcc.cfg"])["account.1.label"], "Override")
 
+    def test_outbound_proxy(self):
+        config = example()
+        config["sip_accounts"][0].update(outbound_proxy="proxy.example.net", outbound_port=5060)
+        files, _ = yealink.build_files(config)
+        device = yealink.parse_cfg(files["001565aabbcc.cfg"])
+        self.assertEqual(device["account.1.outbound_proxy_enable"], "1")
+        self.assertEqual(device["account.1.outbound_proxy.1.address"], "proxy.example.net")
+        self.assertEqual(device["account.1.outbound_proxy.1.port"], "5060")
+
     def test_invalid_references_and_injection(self):
         broken = [
             lambda c: c["devices"][0].update(accounts=["nope"]),

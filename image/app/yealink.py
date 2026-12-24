@@ -168,9 +168,9 @@ def account_values(index, account):
         values[f"{prefix}.sip_server.1.port"] = int(account["port"])
     if account.get("outbound_proxy"):
         values[f"{prefix}.outbound_proxy_enable"] = 1
-        values[f"{prefix}.outbound_server.1.address"] = account["outbound_proxy"]
+        values[f"{prefix}.outbound_proxy.1.address"] = account["outbound_proxy"]
         if "outbound_port" in account:
-            values[f"{prefix}.outbound_server.1.port"] = int(account["outbound_port"])
+            values[f"{prefix}.outbound_proxy.1.port"] = int(account["outbound_port"])
     return values
 
 
