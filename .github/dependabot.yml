@@ -4,12 +4,22 @@ updates:
     directory: "/image"
     schedule:
       interval: "weekly"
+    assignees:
+      - "strfl89"
     commit-message:
       prefix: "chore"
+    labels:
+      - "dependencies"
+      - "docker"
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    assignees:
+      - "strfl89"
     commit-message:
       prefix: "chore"
+    labels:
+      - "dependencies"
+      - "github-actions"
