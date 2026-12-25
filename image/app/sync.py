@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-import yealink
+import provisioning
 
 LOG = logging.getLogger("sync")
 # GID of the "nginx" group in the official nginx image.
@@ -60,7 +60,7 @@ def run_once(config_file, data_dir, auth=None):
     }
     try:
         config = json.loads(config_file.read_text("utf-8"))
-        files, books = yealink.build_files(config, auth)
+        files, books = provisioning.build_files(config, auth)
 
         provision = data_dir / "provision"
         for name, content in files.items():
@@ -75,7 +75,7 @@ def run_once(config_file, data_dir, auth=None):
         for book_id in books:
             target = phonebook_dir / f"{book_id}.xml"
             if not target.exists():
-                write_atomic(target, yealink.empty_phonebook(titles[book_id]), 0o640, WEB_GID)
+                write_atomic(target, provisioning.empty_phonebook(titles[book_id]), 0o640, WEB_GID)
         for stale in phonebook_dir.glob("*.xml"):
             if stale.stem not in books:
                 stale.unlink()
@@ -87,7 +87,7 @@ def run_once(config_file, data_dir, auth=None):
             phonebooks={book_id: 0 for book_id in books},
         )
         LOG.info("Generated %d provisioning file(s) and %d phonebook(s)", len(files), len(books))
-    except yealink.ConfigError as error:
+    except provisioning.ConfigError as error:
         status["error"] = str(error)
         LOG.error("Invalid configuration: %s", error)
     except json.JSONDecodeError as error:

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Rename `yealink.py` to `provisioning.py`
 - Fix: log to stdout, syslog showed every message of the sync service as an error
 - Generate a `<mac>.boot` file per base, which includes the common and the device cfg
 - Base re-fetches its configuration every 60 minutes

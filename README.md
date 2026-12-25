@@ -26,7 +26,7 @@ docker compose up -d
 | File | Purpose |
 |---|---|
 | `image/app/sync.py` | Entry point and loop: reads `config.json`, writes the generated files atomically, removes stale ones, writes `status.json`, waits for `SYNC_INTERVAL` |
-| `image/app/yealink.py` | Everything Yealink specific: validates the configuration and renders cfg files, boot files and empty phonebooks |
+| `image/app/provisioning.py` | Everything Yealink specific: validates the configuration and renders cfg files, boot files and empty phonebooks |
 | `image/app/healthcheck.py` | Container healthcheck: the last successful run must be recent enough |
 | `image/app/templates/<MODEL>/common.cfg` | Static parameters of a model, the base of its common cfg file |
 
