@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "image" / "app"))
 
 import sync  # noqa: E402
-import yealink  # noqa: E402
+import provisioning  # noqa: E402
 
 
 def example():
@@ -17,7 +17,7 @@ def example():
 
 class BuildFilesTest(unittest.TestCase):
     def test_example_config(self):
-        files, books = yealink.build_files(example())
+        files, books = provisioning.build_files(example())
         self.assertEqual(books, ["family", "lab"])
         self.assertEqual(set(files), {"y000000000146.cfg", "001565aabbcc.cfg", "001565aabbcc.boot"})
         self.assertEqual(
@@ -29,34 +29,34 @@ class BuildFilesTest(unittest.TestCase):
                 "overwrite_mode = 0",
             ],
         )
-        common = yealink.parse_cfg(files["y000000000146.cfg"])
+        common = provisioning.parse_cfg(files["y000000000146.cfg"])
         self.assertEqual(common["static.auto_provision.repeat.enable"], "1")
         self.assertEqual(common["local_time.time_zone"], "+1")
         self.assertEqual(common["local_time.time_zone_name"], "Germany(Berlin)")
-        device = yealink.parse_cfg(files["001565aabbcc.cfg"])
+        device = provisioning.parse_cfg(files["001565aabbcc.cfg"])
         self.assertEqual(device["handset.2.remote_phonebook_access"], "1,2")
         self.assertEqual(device["handset.1.dial_out_default_line"], "1")
         self.assertEqual(device["custom.handset.date_format"], "3")
         self.assertTrue(files["001565aabbcc.cfg"].startswith("#!version:1.0.0.1\n"))
 
     def test_basic_auth_is_added(self):
-        files, _ = yealink.build_files(example(), ("phone", "secret"))
-        common = yealink.parse_cfg(files["y000000000146.cfg"])
-        device = yealink.parse_cfg(files["001565aabbcc.cfg"])
+        files, _ = provisioning.build_files(example(), ("phone", "secret"))
+        common = provisioning.parse_cfg(files["y000000000146.cfg"])
+        device = provisioning.parse_cfg(files["001565aabbcc.cfg"])
         self.assertEqual(common["static.auto_provision.server.password"], "secret")
         self.assertEqual(device["remote_phonebook.data.1.username"], "phone")
 
     def test_extra_overrides(self):
         config = example()
         config["devices"][0]["extra"] = {"account.1.label": "Override"}
-        files, _ = yealink.build_files(config)
-        self.assertEqual(yealink.parse_cfg(files["001565aabbcc.cfg"])["account.1.label"], "Override")
+        files, _ = provisioning.build_files(config)
+        self.assertEqual(provisioning.parse_cfg(files["001565aabbcc.cfg"])["account.1.label"], "Override")
 
     def test_outbound_proxy(self):
         config = example()
         config["sip_accounts"][0].update(outbound_proxy="proxy.example.net", outbound_port=5060)
-        files, _ = yealink.build_files(config)
-        device = yealink.parse_cfg(files["001565aabbcc.cfg"])
+        files, _ = provisioning.build_files(config)
+        device = provisioning.parse_cfg(files["001565aabbcc.cfg"])
         self.assertEqual(device["account.1.outbound_proxy_enable"], "1")
         self.assertEqual(device["account.1.outbound_proxy.1.address"], "proxy.example.net")
         self.assertEqual(device["account.1.outbound_proxy.1.port"], "5060")
@@ -72,8 +72,8 @@ class BuildFilesTest(unittest.TestCase):
         for mutate in broken:
             config = example()
             mutate(config)
-            with self.assertRaises(yealink.ConfigError):
-                yealink.build_files(config)
+            with self.assertRaises(provisioning.ConfigError):
+                provisioning.build_files(config)
 
 
 class SyncTest(unittest.TestCase):
