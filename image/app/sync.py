@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import signal
+import sys
 import tempfile
 import threading
 import time
@@ -106,7 +107,10 @@ def basic_auth_from_env():
 
 
 def main():
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    # stdout, because Docker's syslog driver tags everything on stderr as an error.
+    logging.basicConfig(
+        level=logging.INFO, format="%(levelname)s %(name)s: %(message)s", stream=sys.stdout
+    )
     config_file = Path(os.environ.get("CONFIG_FILE", "/config/config.json"))
     data_dir = Path(os.environ.get("DATA_DIR", "/data"))
     interval = max(60, int(os.environ.get("SYNC_INTERVAL", "3600")))
