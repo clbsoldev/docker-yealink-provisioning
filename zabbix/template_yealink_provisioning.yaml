@@ -12,6 +12,9 @@ zabbix_export:
         /health (nginx) and /status.json (sync service).
         Set {$PROV.URL} to the base URL of the stack and allow the Zabbix server
         or proxy in the nginx access rules.
+      vendor:
+        name: 'clbsoldev - strfl89'
+        version: 7.0-1
       groups:
         - name: Templates/Applications
       items:
