@@ -65,7 +65,7 @@ def run_once(config_file, data_dir, auth=None):
         for name, content in files.items():
             write_atomic(provision / name, content, 0o640, WEB_GID)
         # Remove files of deleted devices, they contain credentials.
-        for stale in provision.glob("*.cfg"):
+        for stale in [*provision.glob("*.cfg"), *provision.glob("*.boot")]:
             if stale.name not in files:
                 stale.unlink()
 
@@ -82,10 +82,10 @@ def run_once(config_file, data_dir, auth=None):
         status.update(
             ok=True,
             last_success=status["last_run"],
-            devices=sum(1 for name in files if not name.startswith("y")),
+            devices=sum(1 for name in files if name.endswith(".boot")),
             phonebooks={book_id: 0 for book_id in books},
         )
-        LOG.info("Generated %d cfg file(s) and %d phonebook(s)", len(files), len(books))
+        LOG.info("Generated %d provisioning file(s) and %d phonebook(s)", len(files), len(books))
     except yealink.ConfigError as error:
         status["error"] = str(error)
         LOG.error("Invalid configuration: %s", error)

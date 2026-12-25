@@ -19,7 +19,16 @@ class BuildFilesTest(unittest.TestCase):
     def test_example_config(self):
         files, books = yealink.build_files(example())
         self.assertEqual(books, ["family", "lab"])
-        self.assertEqual(set(files), {"y000000000146.cfg", "001565aabbcc.cfg"})
+        self.assertEqual(set(files), {"y000000000146.cfg", "001565aabbcc.cfg", "001565aabbcc.boot"})
+        self.assertEqual(
+            files["001565aabbcc.boot"].splitlines(),
+            [
+                "#!version:1.0.0.1",
+                'include:config "y000000000146.cfg"',
+                'include:config "001565aabbcc.cfg"',
+                "overwrite_mode = 0",
+            ],
+        )
         common = yealink.parse_cfg(files["y000000000146.cfg"])
         self.assertEqual(common["static.auto_provision.repeat.enable"], "1")
         self.assertEqual(common["local_time.time_zone"], "+1")
@@ -87,6 +96,7 @@ class SyncTest(unittest.TestCase):
             config_file.write_text(json.dumps(config), "utf-8")
             self.assertTrue(sync.run_once(config_file, data))
             self.assertFalse((data / "provision" / "001565aabbcc.cfg").exists())
+            self.assertFalse((data / "provision" / "001565aabbcc.boot").exists())
 
 
 if __name__ == "__main__":
