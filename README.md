@@ -37,6 +37,23 @@ The `sync` image is published to two registries with identical content
 SYNC_IMAGE=clbsoldev/yealink-provisioning:latest docker compose up -d
 ```
 
+## Monitoring (Zabbix 7.0)
+
+[`zabbix/template_yealink_provisioning.yaml`](zabbix/template_yealink_provisioning.yaml)
+monitors the stack through `/health` and `/status.json`.
+
+1. Import the file under *Data collection → Templates → Import*.
+2. Link `Yealink Provisioning by HTTP` to a host; no interface is needed.
+3. Set `{$PROV.URL}` on the host, e.g. `http://provisioning.example.com`.
+4. Allow the Zabbix server or proxy for both paths in the nginx access rules.
+
+| Trigger | Severity |
+|---|---|
+| Web server is not healthy (5 minutes without a valid answer) | High |
+| No sync status received for 15 minutes | Average |
+| No successful sync for `{$PROV.SYNC.MAX_AGE}` (default `2h`) | Average |
+| Last sync run failed | Warning |
+
 ## Code layout (`sync` image)
 
 | File | Purpose |

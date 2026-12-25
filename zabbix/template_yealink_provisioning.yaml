@@ -1,0 +1,191 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+    - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+      name: Templates/Applications
+  templates:
+    - uuid: 11fcde4ad7fb4bfd9049d724df81c02a
+      template: 'Yealink Provisioning by HTTP'
+      name: 'Yealink Provisioning by HTTP'
+      description: |
+        Monitors the yealink-provisioning stack through its web server:
+        /health (nginx) and /status.json (sync service).
+        Set {$PROV.URL} to the base URL of the stack and allow the Zabbix server
+        or proxy in the nginx access rules.
+      vendor:
+        name: 'clbsoldev - strfl89'
+        version: 1.0.0
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 4da86ab2c49647b4b325bf824ac4e71c
+          name: 'Web server health'
+          type: HTTP_AGENT
+          key: prov.health
+          delay: 1m
+          history: 7d
+          value_type: CHAR
+          trends: '0'
+          url: '{$PROV.URL}/health'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.status
+          tags:
+            - tag: component
+              value: web
+          triggers:
+            - uuid: cc7bcfc0b9cb430b92a4d1888c450a52
+              expression: 'nodata(/Yealink Provisioning by HTTP/prov.health,5m)=1 or last(/Yealink Provisioning by HTTP/prov.health)<>"ok"'
+              name: 'Yealink provisioning: web server is not healthy'
+              priority: HIGH
+        - uuid: f4ee6f66ccb5412b9956b79503eb4af6
+          name: 'Sync status: raw'
+          type: HTTP_AGENT
+          key: prov.status.get
+          delay: 5m
+          history: 1d
+          value_type: TEXT
+          trends: '0'
+          url: '{$PROV.URL}/status.json'
+          tags:
+            - tag: component
+              value: raw
+          triggers:
+            - uuid: 6f10919260a74df7943f2072145258e6
+              expression: 'nodata(/Yealink Provisioning by HTTP/prov.status.get,15m)=1'
+              name: 'Yealink provisioning: no sync status received'
+              priority: AVERAGE
+              dependencies:
+                - name: 'Yealink provisioning: web server is not healthy'
+                  expression: 'nodata(/Yealink Provisioning by HTTP/prov.health,5m)=1 or last(/Yealink Provisioning by HTTP/prov.health)<>"ok"'
+        - uuid: 553d516a132744ea9a0898d0e4432be6
+          name: 'Sync: last run successful'
+          type: DEPENDENT
+          key: prov.sync.ok
+          delay: '0'
+          history: 30d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.ok
+            - type: BOOL_TO_DECIMAL
+          master_item:
+            key: prov.status.get
+          valuemap:
+            name: 'Yealink provisioning: sync result'
+          tags:
+            - tag: component
+              value: sync
+        - uuid: 1459d1152ab54533b113166e56df8274
+          name: 'Sync: error message'
+          type: DEPENDENT
+          key: prov.sync.error
+          delay: '0'
+          history: 30d
+          value_type: TEXT
+          trends: '0'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.error
+          master_item:
+            key: prov.status.get
+          tags:
+            - tag: component
+              value: sync
+          triggers:
+            - uuid: 1473ded8530e4454ba8bcbf439a66145
+              expression: 'length(last(/Yealink Provisioning by HTTP/prov.sync.error))>0'
+              name: 'Yealink provisioning: last sync run failed'
+              opdata: '{ITEM.LASTVALUE}'
+              priority: WARNING
+              dependencies:
+                - name: 'Yealink provisioning: web server is not healthy'
+                  expression: 'nodata(/Yealink Provisioning by HTTP/prov.health,5m)=1 or last(/Yealink Provisioning by HTTP/prov.health)<>"ok"'
+        - uuid: fac9862631784c7d93d7ae5d279e07e8
+          name: 'Sync: last success'
+          type: DEPENDENT
+          key: prov.sync.last_success
+          delay: '0'
+          history: 30d
+          units: unixtime
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.last_success
+          master_item:
+            key: prov.status.get
+          tags:
+            - tag: component
+              value: sync
+          triggers:
+            - uuid: 5b49cdbcbe824b6bbbcd5b3f4b9665f6
+              expression: 'fuzzytime(/Yealink Provisioning by HTTP/prov.sync.last_success,{$PROV.SYNC.MAX_AGE})=0'
+              name: 'Yealink provisioning: no successful sync for {$PROV.SYNC.MAX_AGE}'
+              priority: AVERAGE
+              dependencies:
+                - name: 'Yealink provisioning: web server is not healthy'
+                  expression: 'nodata(/Yealink Provisioning by HTTP/prov.health,5m)=1 or last(/Yealink Provisioning by HTTP/prov.health)<>"ok"'
+        - uuid: d49ea234cb7b4d1eb469c626fe8edb34
+          name: 'Sync: provisioned devices'
+          type: DEPENDENT
+          key: prov.sync.devices
+          delay: '0'
+          history: 30d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.devices
+          master_item:
+            key: prov.status.get
+          tags:
+            - tag: component
+              value: sync
+      discovery_rules:
+        - uuid: 28115c118a534045911f02ecbf11bd01
+          name: 'Phonebook discovery'
+          type: DEPENDENT
+          key: prov.phonebook.discovery
+          delay: '0'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var books = JSON.parse(value).phonebooks || {};
+                  return JSON.stringify(Object.keys(books).map(function (id) {
+                      return {'{#BOOK}': id};
+                  }));
+          master_item:
+            key: prov.status.get
+          item_prototypes:
+            - uuid: 4674319e7f7e4595a40afe2ce4cc9959
+              name: 'Phonebook {#BOOK}: contacts'
+              type: DEPENDENT
+              key: 'prov.phonebook.contacts[{#BOOK}]'
+              delay: '0'
+              history: 30d
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - '$.phonebooks[''{#BOOK}'']'
+              master_item:
+                key: prov.status.get
+              tags:
+                - tag: component
+                  value: phonebook
+      macros:
+        - macro: '{$PROV.SYNC.MAX_AGE}'
+          value: 2h
+          description: 'Maximum age of the last successful sync run. Keep it above SYNC_INTERVAL.'
+        - macro: '{$PROV.URL}'
+          value: 'http://provisioning.example.com'
+          description: 'Base URL of the provisioning web server, without trailing slash.'
+      valuemaps:
+        - uuid: 5d66fa41145e4437b2547bb02e445afb
+          name: 'Yealink provisioning: sync result'
+          mappings:
+            - value: '0'
+              newvalue: failed
+            - value: '1'
+              newvalue: ok
