@@ -14,7 +14,7 @@ zabbix_export:
         or proxy in the nginx access rules.
       vendor:
         name: 'clbsoldev - strfl89'
-        version: 7.0-1
+        version: 1.0.0
       groups:
         - name: Templates/Applications
       items:
