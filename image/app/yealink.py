@@ -97,6 +97,16 @@ def render_cfg(values):
     return "\n".join(lines) + "\n"
 
 
+def render_boot(includes):
+    """Boot file listing the cfg files a base downloads; later files win."""
+    lines = [CFG_HEADER]
+    lines += [f'include:config "{name}"' for name in includes]
+    # Keep values that are absent from the cfg files, e.g. changes made on the handset.
+    # Yealink enables the overwrite mode by default as soon as a boot file is used.
+    lines.append("overwrite_mode = 0")
+    return "\n".join(lines) + "\n"
+
+
 def settings_values(settings):
     """Translate generic settings into Yealink parameters. Only set keys are emitted."""
     values = {}
@@ -238,7 +248,7 @@ def device_values(device, config, sip_accounts, phonebooks, auth):
 
 
 def build_files(config, auth=None):
-    """Return ({cfg filename: content}, [phonebook ids]). Raises ConfigError."""
+    """Return ({cfg or boot filename: content}, [phonebook ids]). Raises ConfigError."""
     base_url = _require(_require(config, "server", "config"), "base_url", "server").rstrip("/")
     sip_accounts = _by_id(config.get("sip_accounts", []), "sip_accounts")
     phonebooks = _by_id(config.get("phonebooks", []), "phonebooks")
@@ -273,6 +283,7 @@ def build_files(config, auth=None):
         files[f"{mac}.cfg"] = render_cfg(
             device_values(device, config, sip_accounts, phonebooks, auth)
         )
+        files[f"{mac}.boot"] = render_boot([common_name, f"{mac}.cfg"])
 
     return files, list(phonebooks)
 

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Generate a `<mac>.boot` file per base, which includes the common and the device cfg
 - Base re-fetches its configuration every 60 minutes
 - Fix: use `account.X.outbound_proxy.Y.*`, the base ignored the previous outbound proxy parameters
 - Provisioning for Yealink W70B generated from `config.json`
