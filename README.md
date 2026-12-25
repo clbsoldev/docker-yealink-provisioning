@@ -11,7 +11,7 @@ Supported models: **W70B** (DECT base with W73H handsets).
 | Service | Image | Task |
 |---|---|---|
 | `web` | official `nginx:trixie` | serves cfg files, phonebooks, `/status.json`, `/health` |
-| `sync` | `ghcr.io/clbsoldev/yealink-provisioning` | generates the files from `config.json` into the shared volume |
+| `sync` | `yealink-provisioning`, see [Images](#images) | generates the files from `config.json` into the shared volume |
 
 A complete stack is in [`examples/compose.yml`](examples/compose.yml), the matching
 server block in [`examples/nginx.conf`](examples/nginx.conf):
@@ -19,6 +19,22 @@ server block in [`examples/nginx.conf`](examples/nginx.conf):
 ```bash
 cd examples
 docker compose up -d
+```
+
+## Images
+
+The `sync` image is published to two registries with identical content
+(`linux/amd64` and `linux/arm64`):
+
+| Registry | Image |
+|---|---|
+| GitHub Container Registry | `ghcr.io/clbsoldev/yealink-provisioning:latest` |
+| Docker Hub | `clbsoldev/yealink-provisioning:latest` |
+
+`examples/compose.yml` uses GHCR by default. To pull from Docker Hub instead:
+
+```bash
+SYNC_IMAGE=clbsoldev/yealink-provisioning:latest docker compose up -d
 ```
 
 ## Code layout (`sync` image)
