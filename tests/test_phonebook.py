@@ -74,6 +74,7 @@ class NameFormatTest(unittest.TestCase):
         for name_format, expected in (("first_last", "Jane Doe"), ("last_first", "Doe, Jane")):
             contacts = google_contacts.to_contacts(people, name_format=name_format)
             self.assertEqual([c.name for c in contacts], [expected, "ACME"])
+        self.assertEqual(google_contacts.to_contacts(people)[0].name, "Doe, Jane")
 
 
 class MergeTest(unittest.TestCase):

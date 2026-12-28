@@ -84,7 +84,7 @@ def fetch(client_id, client_secret, refresh_token):
     return people, groups
 
 
-def to_contacts(people, group=None, country_code="+49", name_format="first_last"):
+def to_contacts(people, group=None, country_code="+49", name_format="last_first"):
     """Convert People API entries with a number, optionally only members of a group."""
     result = []
     for person in people:

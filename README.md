@@ -121,9 +121,9 @@ A book without `accounts` is served empty. To fill one:
 - `labels` maps a book id to a Google Contacts label of this account. **Without an
   entry, all contacts with a phone number are used.** A label that does not exist
   contributes nothing and is logged.
-- `name_format` of a book: `first_last` (default, "Jane Doe") or `last_first`
-  ("Doe, Jane"), which also sorts by last name. Entries without a person name
-  use the company.
+- `name_format` of a book: `last_first` (default, "Doe, Jane", sorted by last
+  name) or `first_last` ("Jane Doe"). Entries without a person name use the
+  company.
 - Numbers are converted to E.164, `settings.country_code` (default `+49`) is used
   for national numbers. Order per contact: mobile, home, work, other.
 - Contacts of different accounts are merged by mobile number, e-mail address or a

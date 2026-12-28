@@ -28,7 +28,7 @@ def validate(config):
     for book in config.get("phonebooks", []):
         where = f"phonebooks.{book.get('id')}"
         used = book.get("accounts", [])
-        if book.get("name_format", "first_last") not in google_contacts.NAME_FIELDS:
+        if book.get("name_format", "last_first") not in google_contacts.NAME_FIELDS:
             allowed = ", ".join(google_contacts.NAME_FIELDS)
             raise ConfigError(f"{where}: 'name_format' must be one of: {allowed}")
         if unknown := [account for account in used if account not in accounts]:
@@ -128,7 +128,7 @@ def build(config):
                 if label and group is None:
                     LOG.warning("Account '%s': label '%s' not found", account_id, label)
                     continue
-                name_format = book.get("name_format", "first_last")
+                name_format = book.get("name_format", "last_first")
                 lists.append(
                     google_contacts.to_contacts(people, group, country_code, name_format)
                 )
