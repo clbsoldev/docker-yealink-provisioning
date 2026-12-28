@@ -125,7 +125,10 @@ A book without `accounts` is served empty. To fill one:
   name) or `first_last` ("Jane Doe"). Entries without a person name use the
   company.
 - Numbers are converted to E.164, `settings.country_code` (default `+49`) is used
-  for national numbers. Order per contact: mobile, home, work, other.
+  for national numbers.
+- Yealink labels numbers by position, so every entry has the fixed order office,
+  mobile, other (home and custom types). Missing numbers stay empty, additional
+  ones of the same kind get a further entry ("Name (2)").
 - Contacts of different accounts are merged by mobile number, e-mail address or a
   shared landline (unless the mobile numbers differ). The `primary` account wins
   the name.

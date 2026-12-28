@@ -9,6 +9,9 @@ from provisioning import ConfigError
 
 LOG = logging.getLogger("phonebook")
 SOURCES = ("google",)
+# Yealink labels the numbers of an entry by their position: office, mobile, other.
+# Each position lists the number kinds it takes.
+SLOTS = (("work",), ("mobile",), ("home", "other"))
 # Control characters are not allowed in XML 1.0.
 XML_CLEANUP = {code: " " for code in range(32)}
 
@@ -78,6 +81,25 @@ def merge(contact_lists):
     return sorted(merged, key=lambda entry: entry.name.casefold())
 
 
+def number_slots(contact):
+    """Split the numbers into rows of (office, mobile, other), "" for a gap.
+
+    Numbers never move to a position with another label. A contact with several
+    numbers for one position gets further rows.
+    """
+    seen = set()
+    columns = []
+    for kinds in SLOTS:
+        numbers = [n for kind in kinds for n in contact.numbers.get(kind, []) if n not in seen]
+        numbers = list(dict.fromkeys(numbers))
+        seen.update(numbers)
+        columns.append(numbers)
+    return [
+        [column[row] if row < len(column) else "" for column in columns]
+        for row in range(max(map(len, columns)))
+    ]
+
+
 def render_xml(title, contacts):
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -85,10 +107,12 @@ def render_xml(title, contacts):
         f"  <Title>{escape(title)}</Title>",
     ]
     for contact in contacts:
-        lines.append("  <DirectoryEntry>")
-        lines.append(f"    <Name>{escape(contact.name.translate(XML_CLEANUP))}</Name>")
-        lines += [f"    <Telephone>{escape(n)}</Telephone>" for n in contact.all_numbers()]
-        lines.append("  </DirectoryEntry>")
+        name = contact.name.translate(XML_CLEANUP)
+        for row, numbers in enumerate(number_slots(contact), start=1):
+            lines.append("  <DirectoryEntry>")
+            lines.append(f"    <Name>{escape(name if row == 1 else f'{name} ({row})')}</Name>")
+            lines += [f"    <Telephone>{escape(n)}</Telephone>" for n in numbers]
+            lines.append("  </DirectoryEntry>")
     lines.append("</YealinkIPPhoneDirectory>")
     return "\n".join(lines) + "\n"
 
