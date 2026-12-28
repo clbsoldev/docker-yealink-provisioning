@@ -61,6 +61,21 @@ class NumberTest(unittest.TestCase):
             self.assertEqual(normalize_number(raw), expected, raw)
 
 
+class NameFormatTest(unittest.TestCase):
+    def test_last_first_with_fallbacks(self):
+        numbers = [{"type": "mobile", "value": "0170 1"}]
+        people = [
+            {
+                "names": [{"displayName": "Jane Doe", "displayNameLastFirst": "Doe, Jane"}],
+                "phoneNumbers": numbers,
+            },
+            {"organizations": [{"name": "ACME"}], "phoneNumbers": numbers},
+        ]
+        for name_format, expected in (("first_last", "Jane Doe"), ("last_first", "Doe, Jane")):
+            contacts = google_contacts.to_contacts(people, name_format=name_format)
+            self.assertEqual([c.name for c in contacts], [expected, "ACME"])
+
+
 class MergeTest(unittest.TestCase):
     def test_merges_only_across_accounts(self):
         first = [

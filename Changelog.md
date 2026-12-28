@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Phonebook setting `name_format` to show and sort contacts as `Last, First`
 - Phonebooks from Google Contacts (label filter, merge across accounts) and `tools/google_auth.py` to obtain the refresh token
 - Zabbix 7.0 template for monitoring the stack
 - Rename `yealink.py` to `provisioning.py`
