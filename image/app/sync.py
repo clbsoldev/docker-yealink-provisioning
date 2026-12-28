@@ -1,7 +1,4 @@
-"""Generate provisioning files from config.json and write status.json.
-
-Phase 1: cfg files and empty phonebooks. The Google Contacts sync is added later.
-"""
+"""Generate provisioning files and phonebooks from config.json and write status.json."""
 
 import json
 import logging
@@ -13,6 +10,7 @@ import threading
 import time
 from pathlib import Path
 
+import phonebook
 import provisioning
 
 LOG = logging.getLogger("sync")
@@ -45,6 +43,38 @@ def read_status(path):
         return {}
 
 
+def write_phonebooks(config, book_ids, directory, previous):
+    """Write one XML file per book. A failed or suddenly empty book keeps its last file.
+
+    Returns ({book id: number of contacts}, {book id: error}).
+    """
+    contents, errors = phonebook.build(config)
+    settings = {book["id"]: book for book in config.get("phonebooks", [])}
+    old_counts = previous.get("phonebooks", {})
+    counts = {}
+    for book_id in book_ids:
+        target = directory / f"{book_id}.xml"
+        title = settings[book_id].get("name", book_id)
+        entries = contents.get(book_id)
+        old = old_counts.get(book_id, 0)
+        if entries == [] and old and settings[book_id].get("accounts"):
+            errors[book_id] = "no contacts found, keeping the last file"
+            entries = None
+        if entries is not None:
+            write_atomic(target, phonebook.render_xml(title, entries), 0o640, WEB_GID)
+            counts[book_id] = len(entries)
+            continue
+        # The base expects a file for every configured book.
+        if not target.exists():
+            write_atomic(target, phonebook.render_xml(title, []), 0o640, WEB_GID)
+            old = 0
+        counts[book_id] = old
+    for stale in directory.glob("*.xml"):
+        if stale.stem not in book_ids:
+            stale.unlink()
+    return counts, errors
+
+
 def run_once(config_file, data_dir, auth=None):
     """One generator run. On errors the last good files stay untouched."""
     prepare_dirs(data_dir)
@@ -70,23 +100,18 @@ def run_once(config_file, data_dir, auth=None):
             if stale.name not in files:
                 stale.unlink()
 
-        phonebook_dir = data_dir / "phonebook"
-        titles = {book["id"]: book.get("name", book["id"]) for book in config.get("phonebooks", [])}
-        for book_id in books:
-            target = phonebook_dir / f"{book_id}.xml"
-            if not target.exists():
-                write_atomic(target, provisioning.empty_phonebook(titles[book_id]), 0o640, WEB_GID)
-        for stale in phonebook_dir.glob("*.xml"):
-            if stale.stem not in books:
-                stale.unlink()
+        counts, failed = write_phonebooks(config, books, data_dir / "phonebook", previous)
 
         status.update(
-            ok=True,
-            last_success=status["last_run"],
+            ok=not failed,
+            last_success=status["last_success"] if failed else status["last_run"],
+            error="; ".join(f"phonebook {book}: {reason}" for book, reason in failed.items()),
             devices=sum(1 for name in files if name.endswith(".boot")),
-            phonebooks={book_id: 0 for book_id in books},
+            phonebooks=counts,
         )
         LOG.info("Generated %d provisioning file(s) and %d phonebook(s)", len(files), len(books))
+        if failed:
+            LOG.error(status["error"])
     except provisioning.ConfigError as error:
         status["error"] = str(error)
         LOG.error("Invalid configuration: %s", error)

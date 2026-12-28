@@ -12,3 +12,6 @@ venv/
 
 # Local env overrides
 .env
+
+# Google OAuth client downloads
+client_secret*.json

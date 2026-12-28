@@ -1,8 +1,7 @@
 # docker-yealink-provisioning
 
 Provisioning server for Yealink devices: generates cfg files from one
-`config.json` and serves them via nginx. Phonebooks from Google Contacts follow
-in a later release (currently the phonebooks are served empty).
+`config.json`, builds phonebooks from Google Contacts and serves both via nginx.
 
 Supported models: **W70B** (DECT base with W73H handsets).
 
@@ -59,7 +58,10 @@ monitors the stack through `/health` and `/status.json`.
 | File | Purpose |
 |---|---|
 | `image/app/sync.py` | Entry point and loop: reads `config.json`, writes the generated files atomically, removes stale ones, writes `status.json`, waits for `SYNC_INTERVAL` |
-| `image/app/provisioning.py` | Everything Yealink specific: validates the configuration and renders cfg files, boot files and empty phonebooks |
+| `image/app/provisioning.py` | Yealink provisioning: validates the configuration and renders cfg and boot files |
+| `image/app/phonebook.py` | Merges the contacts of all accounts of a book and renders the Yealink XML |
+| `image/app/google_contacts.py` | Contact source: Google People API |
+| `image/app/contacts.py` | Contact format shared by all sources, number normalization |
 | `image/app/healthcheck.py` | Container healthcheck: the last successful run must be recent enough |
 | `image/app/templates/<MODEL>/common.cfg` | Static parameters of a model, the base of its common cfg file |
 
@@ -101,6 +103,48 @@ See [`examples/config.example.json`](examples/config.example.json).
 The configuration is read again on every run. Restart the `sync` service to apply
 changes immediately. If it is invalid, the last good files stay in place and
 `status.json` reports `"ok": false` with the reason.
+
+## Phonebooks from Google Contacts
+
+A book without `accounts` is served empty. To fill one:
+
+```json
+"google": { "client_id": "...", "client_secret": "..." },
+"accounts": {
+  "alice": { "source": "google", "refresh_token": "...", "labels": { "family": "Landline" } }
+},
+"phonebooks": [
+  { "id": "family", "name": "Family", "accounts": ["alice"], "primary": "alice" }
+]
+```
+
+- `labels` maps a book id to a Google Contacts label of this account. **Without an
+  entry, all contacts with a phone number are used.** A label that does not exist
+  contributes nothing and is logged.
+- Numbers are converted to E.164, `settings.country_code` (default `+49`) is used
+  for national numbers. Order per contact: mobile, home, work, other.
+- Contacts of different accounts are merged by mobile number, e-mail address or a
+  shared landline (unless the mobile numbers differ). The `primary` account wins
+  the name.
+- If an account cannot be read or a filled book would become empty, the last file
+  stays in place and `status.json` reports `"ok": false`.
+
+### Google setup
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/) create a project
+   and enable the **People API**.
+2. Configure the OAuth consent screen (audience "External") with the scope
+   `contacts.readonly` and publish it (**In production**). In "Testing" the refresh
+   token expires after 7 days. The "unverified app" warning at login is expected.
+3. Create an OAuth client of type **Desktop app** and download the JSON file.
+4. Once per Google account, on your own computer:
+
+   ```bash
+   python3 tools/google_auth.py client_secret.json
+   ```
+
+`config.json` then contains secrets, protect it accordingly. Delete the downloaded
+`client_secret.json` after storing its values.
 
 ## Provisioning the base
 
