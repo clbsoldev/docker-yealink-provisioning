@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Phonebooks from Google Contacts (label filter, merge across accounts) and `tools/google_auth.py` to obtain the refresh token
 - Zabbix 7.0 template for monitoring the stack
 - Rename `yealink.py` to `provisioning.py`
 - Fix: log to stdout, syslog showed every message of the sync service as an error

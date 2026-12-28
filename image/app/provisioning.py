@@ -4,7 +4,6 @@ import datetime
 import re
 import zoneinfo
 from pathlib import Path
-from xml.sax.saxutils import escape
 
 TEMPLATE_DIR = Path(__file__).parent / "templates"
 CFG_HEADER = "#!version:1.0.0.1"
@@ -286,12 +285,3 @@ def build_files(config, auth=None):
         files[f"{mac}.boot"] = render_boot([common_name, f"{mac}.cfg"])
 
     return files, list(phonebooks)
-
-
-def empty_phonebook(title):
-    return (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        "<YealinkIPPhoneDirectory>\n"
-        f"  <Title>{escape(title)}</Title>\n"
-        "</YealinkIPPhoneDirectory>\n"
-    )

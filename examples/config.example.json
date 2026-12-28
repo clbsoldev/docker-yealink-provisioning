@@ -13,8 +13,8 @@
     "low_battery_tone": true
   },
   "phonebooks": [
-    { "id": "family", "name": "Family", "accounts": ["alice", "bob"], "primary": "alice" },
-    { "id": "lab", "name": "Lab", "accounts": ["alice"], "primary": "alice" }
+    { "id": "family", "name": "Family" },
+    { "id": "lab", "name": "Lab" }
   ],
   "sip_accounts": [
     {
