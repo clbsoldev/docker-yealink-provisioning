@@ -61,6 +61,21 @@ class NumberTest(unittest.TestCase):
             self.assertEqual(normalize_number(raw), expected, raw)
 
 
+class NumberPositionTest(unittest.TestCase):
+    def test_numbers_keep_their_position(self):
+        contact = Contact("A", {"mobile": ["+491", "+492"], "home": ["+493"]})
+        entries = ET.fromstring(phonebook.render_xml("t", [contact]).encode()).findall(
+            "DirectoryEntry"
+        )
+        self.assertEqual(
+            [
+                (e.findtext("Name"), [t.text or "" for t in e.findall("Telephone")])
+                for e in entries
+            ],
+            [("A", ["", "+491", "+493"]), ("A (2)", ["", "+492", ""])],
+        )
+
+
 class NameFormatTest(unittest.TestCase):
     def test_last_first_with_fallbacks(self):
         numbers = [{"type": "mobile", "value": "0170 1"}]
