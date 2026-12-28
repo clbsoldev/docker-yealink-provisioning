@@ -20,6 +20,8 @@ NUMBER_KINDS = {
     "work": "work",
 }
 SKIPPED_TYPES = {"homefax", "workfax", "otherfax", "pager", "workpager"}
+# Phonebook setting "name_format" -> name field of the People API.
+NAME_FIELDS = {"first_last": "displayName", "last_first": "displayNameLastFirst"}
 
 
 def _request(url, data=None, headers=None):
@@ -82,7 +84,7 @@ def fetch(client_id, client_secret, refresh_token):
     return people, groups
 
 
-def to_contacts(people, group=None, country_code="+49"):
+def to_contacts(people, group=None, country_code="+49", name_format="last_first"):
     """Convert People API entries with a number, optionally only members of a group."""
     result = []
     for person in people:
@@ -93,7 +95,11 @@ def to_contacts(people, group=None, country_code="+49"):
             continue
         names = person.get("names") or [{}]
         organizations = person.get("organizations") or [{}]
-        name = names[0].get("displayName") or organizations[0].get("name")
+        name = (
+            names[0].get(NAME_FIELDS[name_format])
+            or names[0].get("displayName")
+            or organizations[0].get("name")
+        )
         if not name:
             continue
         contact = Contact(name=name)
