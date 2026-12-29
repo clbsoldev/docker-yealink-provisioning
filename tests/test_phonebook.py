@@ -64,9 +64,8 @@ class NumberTest(unittest.TestCase):
 class NumberPositionTest(unittest.TestCase):
     def test_numbers_keep_their_position(self):
         contact = Contact("A", {"mobile": ["+491", "+492"], "home": ["+493"]})
-        entries = ET.fromstring(phonebook.render_xml("t", [contact]).encode()).findall(
-            "DirectoryEntry"
-        )
+        xml = phonebook.render_xml("t", [contact], number_format="e164")
+        entries = ET.fromstring(xml.encode()).findall("DirectoryEntry")
         self.assertEqual(
             [
                 (e.findtext("Name"), [t.text or "" for t in e.findall("Telephone")])
