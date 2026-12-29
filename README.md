@@ -124,8 +124,10 @@ A book without `accounts` is served empty. To fill one:
 - `name_format` of a book: `last_first` (default, "Doe, Jane", sorted by last
   name) or `first_last` ("Jane Doe"). Entries without a person name use the
   company.
-- Numbers are converted to E.164, `settings.country_code` (default `+49`) is used
-  for national numbers.
+- `settings.number_format`: `national` (default, `0171…`) or `e164` (`+49171…`).
+  Use what your provider signals for incoming calls, otherwise the handset shows
+  no caller name. Numbers outside `settings.country_code` (default `+49`) always
+  keep the `+` form. `national` assumes the trunk prefix `0`.
 - Yealink labels numbers by position, so every entry has the fixed order office,
   mobile, other (home and custom types). Missing numbers stay empty, additional
   ones of the same kind get a further entry ("Name (2)").

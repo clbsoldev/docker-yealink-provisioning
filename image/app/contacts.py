@@ -27,6 +27,18 @@ class Contact:
         return list(dict.fromkeys(n for kind in KINDS for n in self.numbers.get(kind, [])))
 
 
+# How numbers are written into the phonebook. The base only shows a caller name if
+# the number matches exactly what the provider signals.
+NUMBER_FORMATS = ("national", "e164")
+
+
+def format_number(number, number_format="national", country_code="+49"):
+    """Format an E.164 number for the phonebook. Foreign numbers always keep the "+"."""
+    if number_format == "national" and number.startswith(country_code):
+        return f"0{number[len(country_code):]}"
+    return number
+
+
 def normalize_number(raw, country_code="+49"):
     """Return the E.164 form. Short codes and numbers without area code stay as they are."""
     text = raw.strip()

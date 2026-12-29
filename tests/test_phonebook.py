@@ -76,6 +76,18 @@ class NumberPositionTest(unittest.TestCase):
         )
 
 
+class NumberFormatTest(unittest.TestCase):
+    def test_national_and_e164(self):
+        contact = Contact("A", {"mobile": ["+49171"], "home": ["+43660"]})
+
+        def numbers(**kwargs):
+            root = ET.fromstring(phonebook.render_xml("t", [contact], **kwargs).encode())
+            return [t.text or "" for t in root.iter("Telephone")]
+
+        self.assertEqual(numbers(), ["", "0171", "+43660"])
+        self.assertEqual(numbers(number_format="e164"), ["", "+49171", "+43660"])
+
+
 class NameFormatTest(unittest.TestCase):
     def test_last_first_with_fallbacks(self):
         numbers = [{"type": "mobile", "value": "0170 1"}]

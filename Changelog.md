@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix: no caller name on incoming calls, numbers are now written in national format by default (`settings.number_format`, `country_code`)
 - Fix: the handset showed wrong labels, numbers now have a fixed position per type
 - Contacts are shown and sorted as `Last, First`, configurable with the phonebook setting `name_format`
 - Phonebooks from Google Contacts (label filter, merge across accounts) and `tools/google_auth.py` to obtain the refresh token
