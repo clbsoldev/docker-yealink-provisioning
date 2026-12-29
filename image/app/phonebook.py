@@ -4,7 +4,7 @@ import logging
 from xml.sax.saxutils import escape
 
 import google_contacts
-from contacts import Contact, SourceError
+from contacts import NUMBER_FORMATS, Contact, SourceError, format_number
 from provisioning import ConfigError
 
 LOG = logging.getLogger("phonebook")
@@ -28,6 +28,10 @@ def validate(config):
         for key in ("client_id", "client_secret"):
             if not config.get("google", {}).get(key):
                 raise ConfigError(f"google: missing '{key}'")
+    number_format = config.get("settings", {}).get("number_format", "national")
+    if number_format not in NUMBER_FORMATS:
+        allowed = ", ".join(NUMBER_FORMATS)
+        raise ConfigError(f"settings: 'number_format' must be one of: {allowed}")
     for book in config.get("phonebooks", []):
         where = f"phonebooks.{book.get('id')}"
         used = book.get("accounts", [])
@@ -100,7 +104,7 @@ def number_slots(contact):
     ]
 
 
-def render_xml(title, contacts):
+def render_xml(title, contacts, number_format="national", country_code="+49"):
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         "<YealinkIPPhoneDirectory>",
@@ -111,7 +115,10 @@ def render_xml(title, contacts):
         for row, numbers in enumerate(number_slots(contact), start=1):
             lines.append("  <DirectoryEntry>")
             lines.append(f"    <Name>{escape(name if row == 1 else f'{name} ({row})')}</Name>")
-            lines += [f"    <Telephone>{escape(n)}</Telephone>" for n in numbers]
+            lines += [
+                f"    <Telephone>{escape(format_number(n, number_format, country_code))}</Telephone>"
+                for n in numbers
+            ]
             lines.append("  </DirectoryEntry>")
     lines.append("</YealinkIPPhoneDirectory>")
     return "\n".join(lines) + "\n"

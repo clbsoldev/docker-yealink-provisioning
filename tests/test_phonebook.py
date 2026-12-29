@@ -64,9 +64,8 @@ class NumberTest(unittest.TestCase):
 class NumberPositionTest(unittest.TestCase):
     def test_numbers_keep_their_position(self):
         contact = Contact("A", {"mobile": ["+491", "+492"], "home": ["+493"]})
-        entries = ET.fromstring(phonebook.render_xml("t", [contact]).encode()).findall(
-            "DirectoryEntry"
-        )
+        xml = phonebook.render_xml("t", [contact], number_format="e164")
+        entries = ET.fromstring(xml.encode()).findall("DirectoryEntry")
         self.assertEqual(
             [
                 (e.findtext("Name"), [t.text or "" for t in e.findall("Telephone")])
@@ -74,6 +73,18 @@ class NumberPositionTest(unittest.TestCase):
             ],
             [("A", ["", "+491", "+493"]), ("A (2)", ["", "+492", ""])],
         )
+
+
+class NumberFormatTest(unittest.TestCase):
+    def test_national_and_e164(self):
+        contact = Contact("A", {"mobile": ["+49171"], "home": ["+43660"]})
+
+        def numbers(**kwargs):
+            root = ET.fromstring(phonebook.render_xml("t", [contact], **kwargs).encode())
+            return [t.text or "" for t in root.iter("Telephone")]
+
+        self.assertEqual(numbers(), ["", "0171", "+43660"])
+        self.assertEqual(numbers(number_format="e164"), ["", "+49171", "+43660"])
 
 
 class NameFormatTest(unittest.TestCase):

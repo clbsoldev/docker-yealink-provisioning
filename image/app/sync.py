@@ -51,6 +51,11 @@ def write_phonebooks(config, book_ids, directory, previous):
     contents, errors = phonebook.build(config)
     settings = {book["id"]: book for book in config.get("phonebooks", [])}
     old_counts = previous.get("phonebooks", {})
+    options = {
+        key: value
+        for key, value in config.get("settings", {}).items()
+        if key in ("number_format", "country_code")
+    }
     counts = {}
     for book_id in book_ids:
         target = directory / f"{book_id}.xml"
@@ -61,7 +66,7 @@ def write_phonebooks(config, book_ids, directory, previous):
             errors[book_id] = "no contacts found, keeping the last file"
             entries = None
         if entries is not None:
-            write_atomic(target, phonebook.render_xml(title, entries), 0o640, WEB_GID)
+            write_atomic(target, phonebook.render_xml(title, entries, **options), 0o640, WEB_GID)
             counts[book_id] = len(entries)
             continue
         # The base expects a file for every configured book.
