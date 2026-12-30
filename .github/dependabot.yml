@@ -4,6 +4,7 @@ updates:
     directory: "/image"
     schedule:
       interval: "weekly"
+      day: "sunday"
     assignees:
       - "strfl89"
     commit-message:
@@ -16,6 +17,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "sunday"
     assignees:
       - "strfl89"
     commit-message:

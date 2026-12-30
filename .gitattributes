@@ -1,0 +1,11 @@
+# Normalize all text files to LF, in the repository and in every checkout.
+# The image runs on Linux, CRLF would break shebangs and generated files.
+* text=auto eol=lf
+
+# Language specific diffs
+*.md    text diff=markdown
+*.py    text diff=python
+
+# Exclude repository metadata from exports
+.gitattributes  export-ignore
+.gitignore      export-ignore
