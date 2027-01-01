@@ -1,5 +1,5 @@
 # Floating tag on purpose: the weekly rebuild picks up base image security fixes.
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tzdata \
