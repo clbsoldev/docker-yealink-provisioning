@@ -33,6 +33,11 @@ jobs:
           curl -fsS http://127.0.0.1:8080/y000000000146.cfg | head -n 1
           curl -fsS http://127.0.0.1:8080/001565aabbcc.cfg > /dev/null
           curl -fsS http://127.0.0.1:8080/phonebook/family.xml
+          query='local=sip:%2B49000000000@sip.example.net&remote=sip:01700000000@sip.example.net&call_id=1'
+          curl -fsS "http://127.0.0.1:8080/event/incoming_call?$query"
+          curl -fsS "http://127.0.0.1:8080/event/missed_call?$query"
+          curl -fsS http://127.0.0.1:8080/cdr.json | grep -q '"event": "missed"'
+          curl -fsS http://127.0.0.1:8080/cdr.csv | head -n 2
 
       - name: Container logs
         if: failure()
