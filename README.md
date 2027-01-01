@@ -11,6 +11,7 @@ Supported models: **W70B** (DECT base with W73H handsets).
 |---|---|---|
 | `web` | official `nginx:trixie` | serves cfg files, phonebooks, `/status.json`, `/health` |
 | `sync` | `yealink-provisioning`, see [Images](#images) | generates the files from `config.json` into the shared volume |
+| `cdr` | same image, command `python3 /app/cdr.py` | turns the call events of the base into call records, see [Call records](#call-records) |
 
 A complete stack is in [`examples/compose.yml`](examples/compose.yml), the matching
 server block in [`examples/nginx.conf`](examples/nginx.conf):
@@ -53,7 +54,7 @@ monitors the stack through `/health` and `/status.json`.
 | No successful sync for `{$PROV.SYNC.MAX_AGE}` (default `2h`) | Average |
 | Last sync run failed | Warning |
 
-## Code layout (`sync` image)
+## Code layout (image)
 
 | File | Purpose |
 |---|---|
@@ -62,7 +63,9 @@ monitors the stack through `/health` and `/status.json`.
 | `image/app/phonebook.py` | Merges the contacts of all accounts of a book and renders the Yealink XML |
 | `image/app/google_contacts.py` | Contact source: Google People API |
 | `image/app/contacts.py` | Contact format shared by all sources, number normalization |
-| `image/app/healthcheck.py` | Container healthcheck: the last successful run must be recent enough |
+| `image/app/cdr.py` | `cdr` service: receives call events, builds the records, serves the export, sends webhooks |
+| `image/app/cdr_storage.py` | Storage interface of the call records and its SQLite backend |
+| `image/app/healthcheck.py` | Container healthcheck of `sync` and `cdr` |
 | `image/app/templates/<MODEL>/common.cfg` | Static parameters of a model, the base of its common cfg file |
 
 ## Access protection
@@ -153,6 +156,36 @@ A book without `accounts` is served empty. To fill one:
 
 `config.json` then contains secrets, protect it accordingly. Delete the downloaded
 `client_secret.json` after storing its values.
+
+## Call records
+
+The base reports calls with its action URLs. nginx passes `/event/` on to the
+`cdr` service, which writes one record per call. Set these parameters in the
+`extra` section of the device (replace `<server>`):
+
+```json
+"action_url.incoming_call": "http://<server>/event/incoming_call?local=$local&remote=$remote&caller=$callerID&call_id=$call_id",
+"action_url.outgoing_call": "http://<server>/event/outgoing_call?local=$local&remote=$remote&caller=$callerID&call_id=$call_id",
+"action_url.call_established": "http://<server>/event/call_established?local=$local&remote=$remote&call_id=$call_id",
+"action_url.call_terminated": "http://<server>/event/call_terminated?local=$local&remote=$remote&call_id=$call_id",
+"action_url.missed_call": "http://<server>/event/missed_call?local=$local&remote=$remote&caller=$callerID&call_id=$call_id"
+```
+
+- A record has the fields `event` (`missed`, `answered`, `outgoing`), `direction`,
+  `account` (id of the SIP account), `local_number`, `number`, `name`, `start`,
+  `duration` (seconds talked) and `call_id`.
+- Names come from the generated phonebooks.
+- Export: `/cdr.json` and `/cdr.csv` (`;` separated), newest first. Protect both
+  paths in nginx with an allow list and basic auth. Without TLS the password is
+  sent unencrypted.
+- `notify` of a SIP account: `url`, optional `headers` and `events` (default
+  `["missed"]`). The record is sent as JSON with `POST`. A failed request is
+  repeated with a growing delay for one day. Redirects count as failure.
+- `cdr.retention_days` (default `90`): older records are deleted.
+- `cdr.database.type`: only `sqlite` so far (`path`, default `/cdr/cdr.db`). Use a
+  volume that nginx cannot read.
+
+Restart the `cdr` service after changing `cdr.database`.
 
 ## Provisioning the base
 

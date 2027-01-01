@@ -12,6 +12,7 @@
     "keypad_tone": false,
     "low_battery_tone": true
   },
+  "cdr": { "database": { "type": "sqlite" }, "retention_days": 90 },
   "phonebooks": [
     { "id": "family", "name": "Family" },
     { "id": "lab", "name": "Lab" }
@@ -25,7 +26,12 @@
       "transport": "udp",
       "user": "+49000000000",
       "auth_user": "auth-user",
-      "password": "change-me"
+      "password": "change-me",
+      "notify": {
+        "url": "http://automation.example.net/webhook/calls",
+        "headers": { "X-Webhook-Token": "change-me" },
+        "events": ["missed"]
+      }
     }
   ],
   "devices": [
